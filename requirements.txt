@@ -1,0 +1,23 @@
+fastapi
+uvicorn
+# backend processing
+numpy==1.26.4
+torch==2.2.2
+torchvision==0.17.2
+torchaudio==2.2.2
+
+pandas
+scikit-learn
+# Use headless opencv to avoid "libGL.so.1" errors on Render
+opencv-python-headless 
+python-multipart
+pydantic
+timm
+pillow
+# frontend dependencies (ADD THESE)
+streamlit
+requests
+firebase-admin
+streamlit-webrtc
+streamlit-js-eval
+librosa==0.10.1
