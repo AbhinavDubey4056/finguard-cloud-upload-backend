@@ -8,10 +8,11 @@ def aggregate_predictions(predictions: List[float]) -> float:
     """
     Aggregates per-face / per-frame predictions into a single video-level score.
 
-    Strategy:
-    - Remove extreme outliers
-    - Use robust central tendency (median)
-    - Smooth decision noise across time
+    Strategy (UPDATED FOR SECURITY):
+    - We use the 90th Percentile instead of the Median.
+    - This creates a "Guilty until proven innocent" bias.
+    - If even a small section of the video (10%) looks highly fake, 
+      the whole video gets a high score.
 
     Args:
         predictions: List of deepfake probabilities [0,1]
@@ -28,22 +29,21 @@ def aggregate_predictions(predictions: List[float]) -> float:
     # Clip for numerical safety
     scores = np.clip(scores, 0.0, 1.0)
 
-    # Remove extreme outliers (top & bottom 5%)
-    lower = np.percentile(scores, 5)
-    upper = np.percentile(scores, 95)
-    filtered_scores = scores[(scores >= lower) & (scores <= upper)]
-
-    if len(filtered_scores) == 0:
-        filtered_scores = scores
-
-    # Robust aggregation
-    final_score = float(np.median(filtered_scores))
+    # --- REMOVED OUTLIER FILTERING ---
+    # We DO NOT want to remove the top 5% of scores anymore. 
+    # Those "outliers" are often the exact moment the deepfake glitches.
+    
+    # --- NEW: AGGRESSIVE AGGREGATION ---
+    # Use 90th percentile. 
+    # Example: If 90% of frames are 0.1 (Real) but 10% are 0.9 (Fake), 
+    # Median would give ~0.1. Percentile(90) gives ~0.9.
+    final_score = float(np.percentile(scores, 90))
 
     log_event(
         "TEMPORAL_AGGREGATION_COMPLETE",
         {
             "raw_count": len(scores),
-            "filtered_count": len(filtered_scores),
+            "strategy": "90th_percentile",
             "final_score": final_score
         }
     )

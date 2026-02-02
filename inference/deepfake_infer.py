@@ -37,22 +37,38 @@ def run_inference(faces: List[np.ndarray]) -> List[float]:
         face_tensor = face_tensor.half()
 
     # --- SANITY CHECK ---
-    # Look at your terminal! 
-    # Max should be around 1.0, Min around -1.0. 
-    # If Max is 255, normalization is broken.
     min_val = face_tensor.min().item()
     max_val = face_tensor.max().item()
     print(f"📊 DATA CHECK: Min={min_val:.2f} | Max={max_val:.2f} (Should be -1 to 1)")
 
     with torch.no_grad():
-        outputs = model(face_tensor)
-        probs = torch.softmax(outputs, dim=1)
+        # =========================================================
+        # START OF CHANGES (Test Time Augmentation)
+        # =========================================================
         
-        # Print Raw Probs for debugging
-        print(f"🔍 PREDICTION: Fake(0): {probs[0][0]:.4f} | Real(1): {probs[0][1]:.4f}")
+        # 1. First Pass (Normal)
+        outputs1 = model(face_tensor)
+        probs1 = torch.softmax(outputs1, dim=1)
+        fake_score1 = probs1[:, 0] # Assuming Index 0 is Fake class
 
-        # GRAB INDEX 0 (FAKE)
-        fake_probs = probs[:, 0] 
+        # 2. Second Pass (Flipped / Mirrored)
+        # We flip the tensor along dimension 3 (Width)
+        face_tensor_flipped = torch.flip(face_tensor, [3]) 
+        outputs2 = model(face_tensor_flipped)
+        probs2 = torch.softmax(outputs2, dim=1)
+        fake_score2 = probs2[:, 0]
 
-    predictions = fake_probs.detach().cpu().numpy().tolist()
+        # 3. Average the scores
+        # This reduces random errors. If the model is confident, both will be high.
+        # If it's a glitch, one might be low, averaging it out.
+        final_fake_probs = (fake_score1 + fake_score2) / 2.0
+
+        # Debug Print (Using the averaged score)
+        print(f"🔍 PREDICTION (TTA): Fake(0): {final_fake_probs[0]:.4f}")
+
+        # =========================================================
+        # END OF CHANGES
+        # =========================================================
+
+    predictions = final_fake_probs.detach().cpu().numpy().tolist()
     return predictions

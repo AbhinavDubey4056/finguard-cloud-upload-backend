@@ -21,3 +21,4 @@ firebase-admin
 streamlit-webrtc
 streamlit-js-eval
 librosa==0.10.1
+facenet-pytorch
